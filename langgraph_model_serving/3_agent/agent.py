@@ -54,13 +54,23 @@ SCHEMA_NAME = "investing_com_schema"
 
 # LLM
 def get_llm_instance():
-    chat_model = ChatOpenAI(
-        api_key=LLM_TOKEN,
-        base_url=f"{DATABRICKS_HOST}/ai-gateway/mlflow/v1",
-        model="investing_com_catalog.investing_com_schema.investing_com_llm",
-        temperature=0.1
-)
+    chat_model = ChatDatabricks(
+    endpoint="investing_com_catalog.investing_com_schema.investing_com_llm",
+    workspace_client=workspace_client,
+    use_ai_gateway=True,
+    temperature=0.1
+    )
+    # using LLM_TOKEN (which is DATABRICKS_TOKEN or your Personal Access Token) is discouraged in prod.
+    # Hence using workspace client created using service principal credentials above
+#     chat_model = ChatOpenAI(
+#         api_key=LLM_TOKEN,
+#         base_url=f"{DATABRICKS_HOST}/ai-gateway/mlflow/v1",
+#         model="investing_com_catalog.investing_com_schema.investing_com_llm",
+#         temperature=0.1
+# )
+
     return chat_model
+
 
 # TOOLS
 sql_execute_mcp_client = DatabricksMultiServerMCPClient(
