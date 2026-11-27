@@ -69,12 +69,21 @@
 # MAGIC
 # MAGIC # LLM
 # MAGIC def get_llm_instance():
-# MAGIC     chat_model = ChatOpenAI(
-# MAGIC         api_key=LLM_TOKEN,
-# MAGIC         base_url=f"{DATABRICKS_HOST}/ai-gateway/mlflow/v1",
-# MAGIC         model="investing_com_catalog.investing_com_schema.investing_com_llm",
-# MAGIC         temperature=0.1
-# MAGIC )
+# MAGIC     chat_model = ChatDatabricks(
+# MAGIC     endpoint="investing_com_catalog.investing_com_schema.investing_com_llm",
+# MAGIC     workspace_client=workspace_client,
+# MAGIC     use_ai_gateway=True,
+# MAGIC     temperature=0.1
+# MAGIC     )
+# MAGIC     # using LLM_TOKEN (which is DATABRICKS_TOKEN or your Personal Access Token) is discouraged in prod.
+# MAGIC     # Hence using workspace client created using service principal credentials above
+# MAGIC #     chat_model = ChatOpenAI(
+# MAGIC #         api_key=LLM_TOKEN,
+# MAGIC #         base_url=f"{DATABRICKS_HOST}/ai-gateway/mlflow/v1",
+# MAGIC #         model="investing_com_catalog.investing_com_schema.investing_com_llm",
+# MAGIC #         temperature=0.1
+# MAGIC # )
+# MAGIC
 # MAGIC     return chat_model
 # MAGIC
 # MAGIC # TOOLS
@@ -725,7 +734,7 @@ import mlflow
 from dotenv import load_dotenv
 load_dotenv()
 
-mlflow.set_registry_uri("databricks")
+mlflow.set_registry_uri("databricks-uc")
 
 user_query = 'what is capgemini contact info'
 AGENT.predict({"input": [{"role": "user", "content": f"User Question:\n{user_query}"}],
@@ -767,8 +776,6 @@ mlflow.models.predict(
 )
 
 # COMMAND ----------
-
-mlflow.set_registry_uri("databricks-uc")
 
 # TODO: define the catalog, schema, and model name for your UC model
 catalog = "investing_com_catalog"
@@ -819,10 +826,40 @@ from uuid import uuid4
 from dotenv import load_dotenv
 load_dotenv()
 
+def get_oauth_token():
+    DATABRICKS_HOST = os.getenv('DATABRICKS_HOST')
+    DATABRICKS_CLIENT_ID=os.getenv('DATABRICKS_CLIENT_ID')
+    DATABRICKS_CLIENT_SECRET=os.getenv('DATABRICKS_CLIENT_SECRET')
+
+
+    url = f"{DATABRICKS_HOST}/oidc/v1/token"
+
+    response = requests.post(
+        url,
+        auth=(DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET),
+        data={
+            "grant_type": "client_credentials",
+            "scope": "all-apis",
+        },
+        timeout=30,
+    )
+    response.raise_for_status()
+
+    token_data = response.json()
+    access_token = token_data["access_token"]
+    return access_token
+
+# COMMAND ----------
+
+# get_oauth_token()
+
+# COMMAND ----------
 
 def score_model(dataset):
+    # Using DATABRICKS_TOKEN/LLM_TOKEN which is your PAT is not recommended in prod.
+    # Hence fetch oauth token for service principal used to create workspace client using get_oauth_token() above.
     url = 'https://abcd1234.cloud.databricks.com/serving-endpoints/agents_investing_com_catalog-investing_com_schema-investing_com/invocations'
-    headers = {'Authorization': f'Bearer {os.environ.get("LLM_TOKEN")}', 'Content-Type': 'application/json'}
+    headers = {'Authorization': f'Bearer {get_oauth_token()}', 'Content-Type': 'application/json'}
     data_json = dataset
     response = requests.request(method='POST', headers=headers, url=url, json=data_json)
     if response.status_code != 200:
