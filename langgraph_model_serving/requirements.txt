@@ -1,0 +1,5 @@
+langgraph>=1.1.5
+databricks-langchain
+langchain-openai
+pandas
+matplotlib
